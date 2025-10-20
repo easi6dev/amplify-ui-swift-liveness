@@ -28,32 +28,33 @@ struct _FaceLivenessDetectionView<VideoView: View>: View {
     var body: some View {
         ZStack {
             Color.black
-            ZStack {
+            VStack {
+                // Close button at the top
+                HStack {
+                    Spacer()
+                    CloseButton(
+                        action: viewModel.closeButtonAction
+                    )
+                }
+                .padding()
+
+                Spacer()
+
+                // Camera view with 1:1 aspect ratio (circular)
                 videoView
-                VStack {
-                    HStack(alignment: .top) {
-                        if viewModel.livenessState.shouldDisplayRecordingIcon {
-                            RecordingButton()
-                                .accessibilityHidden(true)
-                        }
-
-                        Spacer()
-
-                        CloseButton(
-                            action: viewModel.closeButtonAction
-                        )
-                    }
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(maxWidth: .infinity)
                     .padding()
 
-                    InstructionContainerView(
-                        viewModel: viewModel
-                    )
+                Spacer()
 
-                    Spacer()
-                }
-                .padding([.leading, .trailing])
-                .aspectRatio(3/4, contentMode: .fit)
-                .frame(maxWidth: .infinity)
+                // Instruction text below camera
+                InstructionContainerView(
+                    viewModel: viewModel
+                )
+                .padding()
+
+                Spacer()
             }
         }
         .edgesIgnoringSafeArea(.all)

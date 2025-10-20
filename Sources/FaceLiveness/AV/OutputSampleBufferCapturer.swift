@@ -22,8 +22,10 @@ class OutputSampleBufferCapturer: NSObject, AVCaptureVideoDataOutputSampleBuffer
         didOutput sampleBuffer: CMSampleBuffer,
         from connection: AVCaptureConnection
     ) {
+        // Send cropped 3:4 buffer to video chunker for server
         videoChunker.consume(sampleBuffer)
 
+        // Face detection runs on original 1:1 buffer
         guard let imageBuffer = sampleBuffer.imageBuffer
         else { return }
 

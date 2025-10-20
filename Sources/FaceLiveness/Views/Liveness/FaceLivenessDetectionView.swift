@@ -320,29 +320,31 @@ enum InstructionState {
 
 private func map(detectionCompletion: @escaping (Result<Void, FaceLivenessDetectionError>) -> Void) -> ((Result<Void, FaceLivenessSessionError>) -> Void) {
     { result in
-        switch result {
-        case .success:
-            detectionCompletion(.success(()))
-        case .failure(.invalidRegion):
-            detectionCompletion(.failure(.invalidRegion))
-        case .failure(.accessDenied):
-            detectionCompletion(.failure(.accessDenied))
-        case .failure(.validation):
-            detectionCompletion(.failure(.validation))
-        case .failure(.internalServer):
-            detectionCompletion(.failure(.internalServer))
-        case .failure(.throttling):
-            detectionCompletion(.failure(.throttling))
-        case .failure(.serviceQuotaExceeded):
-            detectionCompletion(.failure(.serviceQuotaExceeded))
-        case .failure(.serviceUnavailable):
-            detectionCompletion(.failure(.serviceUnavailable))
-        case .failure(.sessionNotFound):
-            detectionCompletion(.failure(.sessionNotFound))
-        case .failure(.invalidSignature):
-            detectionCompletion(.failure(.invalidSignature))
-        default:
-            detectionCompletion(.failure(.unknown))
+        DispatchQueue.main.async {
+            switch result {
+            case .success:
+                detectionCompletion(.success(()))
+            case .failure(.invalidRegion):
+                detectionCompletion(.failure(.invalidRegion))
+            case .failure(.accessDenied):
+                detectionCompletion(.failure(.accessDenied))
+            case .failure(.validation):
+                detectionCompletion(.failure(.validation))
+            case .failure(.internalServer):
+                detectionCompletion(.failure(.internalServer))
+            case .failure(.throttling):
+                detectionCompletion(.failure(.throttling))
+            case .failure(.serviceQuotaExceeded):
+                detectionCompletion(.failure(.serviceQuotaExceeded))
+            case .failure(.serviceUnavailable):
+                detectionCompletion(.failure(.serviceUnavailable))
+            case .failure(.sessionNotFound):
+                detectionCompletion(.failure(.sessionNotFound))
+            case .failure(.invalidSignature):
+                detectionCompletion(.failure(.invalidSignature))
+            default:
+                detectionCompletion(.failure(.unknown))
+            }
         }
     }
 }

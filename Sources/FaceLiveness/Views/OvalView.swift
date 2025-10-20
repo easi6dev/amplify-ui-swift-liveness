@@ -18,6 +18,7 @@ class OvalView: UIView {
     }
 
     override func draw(_ rect: CGRect) {
+        // Create circular background mask (semi-transparent overlay outside of oval)
         let mask = UIBezierPath(rect: bounds)
         let oval = UIBezierPath(ovalIn: ovalFrame)
         mask.append(oval.reversing())
@@ -25,9 +26,10 @@ class OvalView: UIView {
         UIColor.white.withAlphaComponent(0.9).setFill()
         mask.fill()
 
+        // Draw oval stroke
         UIColor.clear.setFill()
         UIColor.white.setStroke()
-        oval.lineWidth = 8
+        oval.lineWidth = 4
         oval.stroke()
     }
 

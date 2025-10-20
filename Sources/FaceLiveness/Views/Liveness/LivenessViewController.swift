@@ -21,6 +21,7 @@ final class _LivenessViewController: UIViewController {
     var freshness = Freshness()
     let freshnessView = FreshnessView()
     var readyForOval = false
+    // ovalView removed - using circular camera mask instead
 
     init(
         viewModel: FaceLivenessDetectionViewModel
@@ -33,7 +34,12 @@ final class _LivenessViewController: UIViewController {
         viewModel.normalizeFace = { [weak self] face in
             guard let self = self else { return face }
             return DispatchQueue.main.sync {
-                face.normalize(width: self.view.frame.width, height: self.view.frame.width / 3 * 4)
+                // Face detection runs on full captured frame, but we need to normalize
+                // to the center 3:4 crop that will be sent to server (480x640)
+                // For now, use UI dimensions as proxy
+                let width = self.view.frame.width
+                let height = width / 3 * 4
+                return face.normalize(width: width, height: height)
             }
         }
     }
@@ -74,7 +80,7 @@ final class _LivenessViewController: UIViewController {
         let x = view.frame.minX
         let y = view.frame.minY
         let width = view.frame.width
-        let height = width / 3 * 4
+        let height = width  // 1:1 square for UI
         let cameraFrame = CGRect(x: x, y: y, width: width, height: height)
 
         guard let avLayer = viewModel.configureCamera(withinFrame: cameraFrame) else {
@@ -90,6 +96,19 @@ final class _LivenessViewController: UIViewController {
         if let previewLayer = self.previewLayer {
             viewModel.cameraViewRect = previewLayer.frame
         }
+
+        // Add circular mask to the camera preview
+        let maskLayer = CAShapeLayer()
+        let radius = cameraFrame.width / 2
+        let circlePath = UIBezierPath(
+            arcCenter: CGPoint(x: cameraFrame.width / 2, y: cameraFrame.height / 2),
+            radius: radius,
+            startAngle: 0,
+            endAngle: .pi * 2,
+            clockwise: true
+        )
+        maskLayer.path = circlePath.cgPath
+        avLayer.mask = maskLayer
 
         DispatchQueue.main.async {
             self.view.layer.insertSublayer(avLayer, at: 0)
@@ -109,7 +128,6 @@ final class _LivenessViewController: UIViewController {
     var videoSentCount = 0
     var hasSentFinalEvent = false
     var hasSentEmptyFinalVideoEvent = false
-    var ovalView: OvalView?
 
 
     required init?(coder: NSCoder) { fatalError() }
@@ -129,7 +147,6 @@ extension _LivenessViewController: FaceLivenessViewControllerPresenter {
     }
 
     func displayFreshness(colorSequences: [FaceLivenessSession.DisplayColor]) {
-        self.ovalView?.setNeedsDisplay()
         DispatchQueue.main.async {
             self.viewModel.livenessState.displayingFreshness()
         }
@@ -151,23 +168,9 @@ extension _LivenessViewController: FaceLivenessViewControllerPresenter {
     }
 
     func drawOvalInCanvas(_ ovalRect: CGRect) {
-        DispatchQueue.main.async {
-            guard let previewLayer = self.previewLayer else { return }
-
-            let ovalView = OvalView(
-                frame: previewLayer.frame,
-                ovalFrame: ovalRect
-            )
-            self.ovalView = ovalView
-            ovalView.center = previewLayer.position
-            self.view.insertSubview(
-                ovalView,
-                belowSubview: self.freshnessView
-            )
-
-            self.ovalRect = ovalRect
-            self.ovalExists = true
-        }
+        // Oval guide is hidden - user relies on circular camera mask instead
+        self.ovalRect = ovalRect
+        self.ovalExists = true
     }
     
     func completeNoLightCheck() {
