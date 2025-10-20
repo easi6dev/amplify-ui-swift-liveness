@@ -35,7 +35,7 @@ final class VideoChunker {
     func start() {
         guard state == .pending else { return }
         assetWriter.startWriting()
-        // Don't start session here - will start on first frame
+        assetWriter.startSession(atSourceTime: .zero)
         state = .writing
     }
 
@@ -61,13 +61,7 @@ final class VideoChunker {
 
         if assetWriterInput.isReadyForMoreMediaData {
             let timestamp = CMSampleBufferGetPresentationTimeStamp(buffer).seconds
-
-            // Start session on first frame
-            if startTimeSeconds == nil {
-                startTimeSeconds = timestamp
-                assetWriter.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(buffer))
-            }
-
+            if startTimeSeconds == nil { startTimeSeconds = timestamp }
             guard let startTimeSeconds else {
                 return
             }
