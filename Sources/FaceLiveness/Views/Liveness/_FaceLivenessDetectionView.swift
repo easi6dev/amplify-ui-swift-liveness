@@ -27,17 +27,7 @@ struct _FaceLivenessDetectionView<VideoView: View>: View {
 
     var body: some View {
         ZStack {
-            Color.black
             VStack {
-                // Close button at the top
-                HStack {
-                    Spacer()
-                    CloseButton(
-                        action: viewModel.closeButtonAction
-                    )
-                }
-                .padding()
-
                 Spacer()
 
                 // Camera view with 1:1 aspect ratio (circular)
@@ -56,7 +46,46 @@ struct _FaceLivenessDetectionView<VideoView: View>: View {
 
                 Spacer()
             }
+
+            // Freshness overlay covering entire screen - Pure SwiftUI
+            if let freshnessState = viewModel.freshnessState {
+                FreshnessOverlayView(state: freshnessState)
+                    .ignoresSafeArea()
+            }
         }
-        .edgesIgnoringSafeArea(.all)
+
+
+        // ZStack {
+        //     Color.black
+        //     VStack {
+        //         // Close button at the top
+        //         HStack {
+        //             Spacer()
+        //             CloseButton(
+        //                 action: viewModel.closeButtonAction
+        //             )
+        //         }
+        //         .padding()
+
+        //         Spacer()
+
+        //         // Camera view with 1:1 aspect ratio (circular)
+        //         videoView
+        //             .aspectRatio(1, contentMode: .fit)
+        //             .frame(maxWidth: .infinity)
+        //             .padding()
+
+        //         Spacer()
+
+        //         // Instruction text below camera
+        //         InstructionContainerView(
+        //             viewModel: viewModel
+        //         )
+        //         .padding()
+
+        //         Spacer()
+        //     }
+        // }
+        // .edgesIgnoringSafeArea(.all)
     }
 }

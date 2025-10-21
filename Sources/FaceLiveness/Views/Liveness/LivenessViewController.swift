@@ -19,7 +19,6 @@ final class _LivenessViewController: UIViewController {
     var ovalExists = false
     var ovalRect: CGRect?
     var freshness = Freshness()
-    let freshnessView = FreshnessView()
     var readyForOval = false
     // ovalView removed - using circular camera mask instead
 
@@ -53,7 +52,7 @@ final class _LivenessViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .black
+        view.backgroundColor = .red
         layoutSubviews()
         setupAVLayer()
     }
@@ -63,16 +62,7 @@ final class _LivenessViewController: UIViewController {
     }
 
     private func layoutSubviews() {
-        freshnessView.translatesAutoresizingMaskIntoConstraints = false
-
-        view.addSubview(freshnessView)
-        NSLayoutConstraint.activate([
-            freshnessView.topAnchor.constraint(equalTo: view.topAnchor),
-            freshnessView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            freshnessView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            freshnessView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
-        ])
-        freshnessView.clearColors()
+        // Freshness view now handled by SwiftUI overlay with state management
     }
 
     private func setupAVLayer() {
@@ -150,18 +140,27 @@ extension _LivenessViewController: FaceLivenessViewControllerPresenter {
         DispatchQueue.main.async {
             self.viewModel.livenessState.displayingFreshness()
         }
+
+        // Get screen bounds for full screen coverage
+        let screenBounds = UIScreen.main.bounds
+
         self.freshness.showColorSequences(
             colorSequences,
-            width: UIScreen.main.bounds.width,
-            height: UIScreen.main.bounds.height,
-            view: self.freshnessView,
+            width: screenBounds.width,
+            height: screenBounds.height,
+            onStateUpdate: { [weak self] state in
+                DispatchQueue.main.async {
+                    self?.viewModel.freshnessState = state
+                }
+            },
             onNewColor: { [weak self] colorEvent in
                 self?.viewModel.sendColorDisplayedEvent(colorEvent)
             },
             onComplete: { [weak self] in
                 guard let self else { return }
-                self.freshnessView.removeFromSuperview()
-
+                DispatchQueue.main.async {
+                    self.viewModel.freshnessState = nil
+                }
                 self.viewModel.handleFreshnessComplete()
             }
         )

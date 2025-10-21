@@ -9,6 +9,9 @@ import UIKit
 import Amplify
 @_spi(PredictionsFaceLiveness) import AWSPredictionsPlugin
 
+// Import FreshnessState from ViewModel
+typealias ColorSequence = FaceLivenessSession.DisplayColor
+
 class Freshness {
     var colorSequences: [FaceLivenessSession.DisplayColor] = []
     let tickRate: Double
@@ -37,7 +40,7 @@ class Freshness {
         _ colorSequences: [FaceLivenessSession.DisplayColor],
         width: CGFloat,
         height: CGFloat,
-        view: FreshnessView,
+        onStateUpdate: @escaping (FreshnessState) -> Void,
         onNewColor: @escaping (ColorEvent) -> Void,
         onComplete: @escaping () -> Void
     ) {
@@ -45,8 +48,8 @@ class Freshness {
         _showColorSequences(
             colorIndex: 0,
             previousColor: nil,
-            view: view,
             height: height,
+            onStateUpdate: onStateUpdate,
             onNewColor: onNewColor,
             onComplete: onComplete
         )
@@ -56,13 +59,13 @@ class Freshness {
     private func _showColorSequences(
         colorIndex: Int,
         previousColor: FaceLivenessSession.DisplayColor?,
-        view: FreshnessView,
         height: CGFloat,
+        onStateUpdate: @escaping (FreshnessState) -> Void,
         onNewColor: @escaping (ColorEvent) -> Void,
         onComplete: @escaping () -> Void
     ) {
         if colorIndex >= colorSequences.count {
-            view.clearColors()
+            onStateUpdate(FreshnessState(currentColor: nil, previousColor: nil, alpha: 0, scrollProgress: 0))
             onComplete()
             return
         }
@@ -70,8 +73,13 @@ class Freshness {
         let currentFreshnessColor = colorSequences[colorIndex]
 
         if !currentFreshnessColor.shouldScroll {
-            view.alpha = initialAlpha
-            view.backgroundColor = currentFreshnessColor.uiColor
+            // Non-scrolling color: just show it
+            onStateUpdate(FreshnessState(
+                currentColor: currentFreshnessColor,
+                previousColor: previousColor,
+                alpha: initialAlpha,
+                scrollProgress: 0
+            ))
 
             let previous = previousColor ?? currentFreshnessColor
             onNewColor(
@@ -86,39 +94,43 @@ class Freshness {
             DispatchQueue.main.asyncAfter(
                 deadline: .now() + Double(currentFreshnessColor.duration / 1_000)
             ) {
-                onNewColor(
-                    .init(
-                        currentColor: self.colorSequences[colorIndex + 1],
-                        previousColor: currentFreshnessColor,
-                        sequenceNumber: colorIndex + 1,
-                        colorStartTime: Date().timestampMilliseconds
+                if colorIndex < self.colorSequences.count - 1 {
+                    onNewColor(
+                        .init(
+                            currentColor: self.colorSequences[colorIndex + 1],
+                            previousColor: currentFreshnessColor,
+                            sequenceNumber: colorIndex + 1,
+                            colorStartTime: Date().timestampMilliseconds
+                        )
                     )
-                )
+                }
                 self._showColorSequences(
-                        colorIndex: colorIndex + 1,
-                        previousColor: currentFreshnessColor,
-                        view: view,
-                        height: height,
-                        onNewColor: onNewColor,
-                        onComplete: onComplete
-                    )
+                    colorIndex: colorIndex + 1,
+                    previousColor: currentFreshnessColor,
+                    height: height,
+                    onStateUpdate: onStateUpdate,
+                    onNewColor: onNewColor,
+                    onComplete: onComplete
+                )
             }
         } else {
-            view.alpha = secondaryAlpha
-            var newRectangleBottom: Double = 0
-            let heightIncrease = height / Double(currentFreshnessColor.duration  / 1_000) * tickRate
+            // Scrolling color: animate scroll progress
             var msElapsed: Double = 0
-
-            if let previousColor {
-                view.oldRectangle.backgroundColor = previousColor.uiColor
-            }
+            let totalDuration = Double(currentFreshnessColor.duration / 1_000)
 
             Timer.scheduledTimer(withTimeInterval: tickRate, repeats: true) { timer in
                 msElapsed += self.tickRate
-                if msElapsed >= Double(currentFreshnessColor.duration / 1_000) {
+                if msElapsed >= totalDuration {
                     timer.invalidate()
-                    view.fractionalRectangleBottom?.constant = 0
-                    view.oldRectangleTop?.constant = 0
+
+                    // Reset scroll for next color
+                    onStateUpdate(FreshnessState(
+                        currentColor: currentFreshnessColor,
+                        previousColor: previousColor,
+                        alpha: self.secondaryAlpha,
+                        scrollProgress: 0
+                    ))
+
                     if colorIndex < self.colorSequences.count - 1 {
                         onNewColor(
                             .init(
@@ -129,40 +141,26 @@ class Freshness {
                             )
                         )
                     }
+
                     self._showColorSequences(
                         colorIndex: colorIndex + 1,
                         previousColor: currentFreshnessColor,
-                        view: view,
                         height: height,
+                        onStateUpdate: onStateUpdate,
                         onNewColor: onNewColor,
                         onComplete: onComplete
                     )
                 } else {
-                    newRectangleBottom += CGFloat(heightIncrease)
-                    view.fractionalRectangleBottom?.constant = newRectangleBottom
-                    view.oldRectangleTop?.constant = newRectangleBottom
-                    view.fractionalRectangle.backgroundColor = currentFreshnessColor.uiColor
-                    if let previousColor {
-                        view.oldRectangle.backgroundColor = previousColor.uiColor
-                    }
+                    let progress = CGFloat(msElapsed / totalDuration)
+                    onStateUpdate(FreshnessState(
+                        currentColor: currentFreshnessColor,
+                        previousColor: previousColor,
+                        alpha: self.secondaryAlpha,
+                        scrollProgress: progress
+                    ))
                 }
             }
         }
     }
 }
 
-fileprivate extension ColorSequence {
-    private func normalize(rgb: Int) -> CGFloat {
-        CGFloat(rgb) / 255
-    }
-
-    var uiColor: UIColor {
-        assert(freshnessColor.rgb.count == 3, "Invalid input format. Expected `Array` with values [r, g, b]")
-        return .init(
-            red: normalize(rgb: freshnessColor.rgb[0]),
-            green: normalize(rgb: freshnessColor.rgb[1]),
-            blue: normalize(rgb: freshnessColor.rgb[2]),
-            alpha: 1
-        )
-    }
-}

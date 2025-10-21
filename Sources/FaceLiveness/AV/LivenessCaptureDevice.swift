@@ -9,7 +9,7 @@ import AVFoundation
 
 struct LivenessCaptureDevice {
     let avCaptureDevice: AVCaptureDevice?
-    var preset: AVCaptureSession.Preset = .hd1280x720  // Capture 720x1280 in portrait for wider frame
+    var preset: AVCaptureSession.Preset = .vga640x480  // Keep VGA for Rekognition compatibility
     var fps: Double = 30
     var exposure: AVCaptureDevice.ExposureMode = .continuousAutoExposure
     var whiteBalance: AVCaptureDevice.WhiteBalanceMode = .continuousAutoWhiteBalance

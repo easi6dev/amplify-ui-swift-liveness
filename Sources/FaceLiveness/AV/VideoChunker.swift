@@ -59,6 +59,9 @@ final class VideoChunker {
 
         guard state == .writing else { return }
 
+        // Additional safety check: ensure session has started
+//        guard assetWriter.status == .writing else { return }
+
         if assetWriterInput.isReadyForMoreMediaData {
             let timestamp = CMSampleBufferGetPresentationTimeStamp(buffer).seconds
             if startTimeSeconds == nil { startTimeSeconds = timestamp }
@@ -68,92 +71,12 @@ final class VideoChunker {
             let presentationTime = CMTime(seconds: timestamp - startTimeSeconds, preferredTimescale: 600)
             guard let imageBuffer = buffer.imageBuffer else { return }
 
-            // Crop and resize to 480x640 for server
-            let processedBuffer = cropAndResizeTo480x640(pixelBuffer: imageBuffer)
-
+            // VGA 640x480 is directly compatible with Rekognition (will be rotated to 480x640 portrait)
             pixelBufferAdaptor.append(
-                processedBuffer,
+                imageBuffer,
                 withPresentationTime: presentationTime
             )
         }
-    }
-
-    private func cropAndResizeTo480x640(pixelBuffer: CVPixelBuffer) -> CVPixelBuffer {
-        let width = CVPixelBufferGetWidth(pixelBuffer)
-        let height = CVPixelBufferGetHeight(pixelBuffer)
-
-        let targetWidth = 480
-        let targetHeight = 640
-
-        // If already correct size, return as-is
-        if width == targetWidth && height == targetHeight {
-            return pixelBuffer
-        }
-        
-        let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
-        var processedImage = ciImage
-
-        // Calculate center crop to 3:4 ratio (480:640)
-        let sourceAspect = Double(width) / Double(height)
-        let targetAspect = Double(targetWidth) / Double(targetHeight)  // 0.75 (3:4)
-
-        var cropRect: CGRect
-
-        if sourceAspect > targetAspect {
-            // Source is wider - crop horizontally (left/right)
-            let cropWidth = height * targetWidth / targetHeight
-            let xOffset = (width - Int(cropWidth)) / 2
-            cropRect = CGRect(x: xOffset, y: 0, width: Int(cropWidth), height: height)
-        } else {
-            // Source is taller - crop vertically (top/bottom)
-            let cropHeight = width * targetHeight / targetWidth
-            let yOffset = (height - Int(cropHeight)) / 2
-            cropRect = CGRect(x: 0, y: yOffset, width: width, height: Int(cropHeight))
-        }
-
-        // Crop to center 3:4 region
-        processedImage = ciImage.cropped(to: cropRect)
-
-        // Translate to origin
-        processedImage = processedImage.transformed(
-            by: CGAffineTransform(translationX: -cropRect.origin.x, y: -cropRect.origin.y)
-        )
-
-        // Scale to 480x640
-        let scaleX = CGFloat(targetWidth) / cropRect.width
-        let scaleY = CGFloat(targetHeight) / cropRect.height
-        processedImage = processedImage.transformed(
-            by: CGAffineTransform(scaleX: scaleX, y: scaleY)
-        )
-
-        // Create output buffer
-        var outputBuffer: CVPixelBuffer?
-        let attributes: [String: Any] = [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey as String: targetWidth,
-            kCVPixelBufferHeightKey as String: targetHeight,
-            kCVPixelBufferIOSurfacePropertiesKey as String: [:]
-        ]
-
-        let status = CVPixelBufferCreate(
-            kCFAllocatorDefault,
-            targetWidth,
-            targetHeight,
-            kCVPixelFormatType_32BGRA,
-            attributes as CFDictionary,
-            &outputBuffer
-        )
-
-        guard status == kCVReturnSuccess, let output = outputBuffer else {
-            print("⚠️ Failed to create output buffer, returning original")
-            return pixelBuffer
-        }
-
-        // Render
-        let context = CIContext()
-        context.render(processedImage, to: output)
-
-        return output
     }
 
     private func singleFrame(from buffer: CVPixelBuffer) -> UIImage {

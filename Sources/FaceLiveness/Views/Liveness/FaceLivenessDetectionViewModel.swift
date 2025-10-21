@@ -14,11 +14,19 @@ fileprivate let videoSize: CGSize = .init(width: 480, height: 640)
 fileprivate let defaultNoFitTimeoutInterval: TimeInterval = 7
 fileprivate let defaultAttemptCountResetInterval: TimeInterval = 300.0
 
+struct FreshnessState {
+    var currentColor: ColorSequence?
+    var previousColor: ColorSequence?
+    var alpha: CGFloat = 0.9
+    var scrollProgress: CGFloat = 0  // 0 to 1 for scrolling colors
+}
+
 @MainActor
 class FaceLivenessDetectionViewModel: ObservableObject {
     @Published var readyForOval = false
     @Published var isRecording = false
     @Published var livenessState: LivenessStateMachine
+    @Published var freshnessState: FreshnessState?
 
     weak var livenessViewControllerDelegate: FaceLivenessViewControllerPresenter?
     var captureSession: LivenessCaptureSession?
@@ -188,6 +196,12 @@ class FaceLivenessDetectionViewModel: ObservableObject {
         
         let ovalParameters = ovalMatchChallenge.oval
         let scaleRatio = cameraViewRect.width / videoSize.width
+
+        // Adjust oval size: smaller oval = user can be farther away
+        // Values between 0.7 - 1.0 are recommended
+        // 0.8 = 80% of original size (more forgiving distance)
+        let ovalSizeMultiplier: CGFloat = 0.8
+
         let rect = CGRect(
             x: ovalParameters.boundingBox.x,
             y: ovalParameters.boundingBox.y,

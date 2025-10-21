@@ -5,45 +5,38 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-import UIKit
+import SwiftUI
+@_spi(PredictionsFaceLiveness) import AWSPredictionsPlugin
 
-final class FreshnessView: UIView {
-    let oldRectangle = UIView()
-    let fractionalRectangle = UIView()
+// Pure SwiftUI Freshness Overlay
+struct FreshnessOverlayView: View {
+    let state: FreshnessState
 
-    var fractionalRectangleBottom: NSLayoutConstraint?
-    var oldRectangleTop: NSLayoutConstraint?
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                if state.scrollProgress > 0 {
+                    // Scrolling animation: two colors with sliding transition
+                    VStack(spacing: 0) {
+                        // Top color (new color scrolling down)
+                        if let currentColor = state.currentColor {
+                            Color(currentColor.uiColor)
+                                .frame(height: geometry.size.height * state.scrollProgress)
+                        }
 
-    func clearColors() {
-        backgroundColor = .clear
-        oldRectangle.backgroundColor = .clear
-        fractionalRectangle.backgroundColor = .clear
+                        // Bottom color (old color)
+                        if let previousColor = state.previousColor {
+                            Color(previousColor.uiColor)
+                        }
+                    }
+                } else {
+                    // Non-scrolling: just show current color
+                    if let currentColor = state.currentColor {
+                        Color(currentColor.uiColor)
+                    }
+                }
+            }
+            .opacity(state.alpha)
+        }
     }
-
-    init() {
-        super.init(frame: .zero)
-        oldRectangle.translatesAutoresizingMaskIntoConstraints = false
-        fractionalRectangle.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(oldRectangle)
-        addSubview(fractionalRectangle)
-
-        fractionalRectangleBottom = fractionalRectangle.bottomAnchor.constraint(equalTo: topAnchor)
-        oldRectangleTop = oldRectangle.topAnchor.constraint(equalTo: topAnchor)
-
-        fractionalRectangleBottom?.isActive = true
-        oldRectangleTop?.isActive = true
-
-        NSLayoutConstraint.activate([
-            oldRectangle.leadingAnchor.constraint(equalTo: leadingAnchor),
-            oldRectangle.bottomAnchor.constraint(equalTo: bottomAnchor),
-            oldRectangle.trailingAnchor.constraint(equalTo: trailingAnchor),
-
-            fractionalRectangle.topAnchor.constraint(equalTo: topAnchor),
-            fractionalRectangle.leadingAnchor.constraint(equalTo: leadingAnchor),
-            fractionalRectangle.trailingAnchor.constraint(equalTo: trailingAnchor)
-        ])
-    }
-
-    required init?(coder: NSCoder) { nil }
 }
-
