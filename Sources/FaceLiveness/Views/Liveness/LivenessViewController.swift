@@ -14,6 +14,7 @@ import Amplify
 final class _LivenessViewController: UIViewController {
     let viewModel: FaceLivenessDetectionViewModel
     var previewLayer: CALayer?
+    var circularMaskLayer: CAShapeLayer?
 
     let faceShapeLayer = CAShapeLayer()
     var ovalExists = false
@@ -53,27 +54,39 @@ final class _LivenessViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .red
-        layoutSubviews()
         setupAVLayer()
     }
 
-    override func viewDidLayoutSubviews() {
-        previewLayer?.position = view.center
+    private var previewLayerRect: CGRect {
+        let x = view.frame.minX
+        let y = view.frame.minY
+        let width = view.frame.width
+        let height = width
+        return CGRect(x: x, y: y, width: width, height: height)
     }
-
-    private func layoutSubviews() {
-        // Freshness view now handled by SwiftUI overlay with state management
+    
+    private func circularMaskPath(for rect: CGRect) -> CGPath {
+        UIBezierPath(
+            arcCenter: CGPoint(x: rect.width / 2, y: rect.height / 2),
+            radius: rect.width / 2,
+            startAngle: 0,
+            endAngle: .pi * 2,
+            clockwise: true
+        ).cgPath
+    }
+    
+    override func viewDidLayoutSubviews() {
+        let previewLayerRect = previewLayerRect
+        previewLayer?.frame = previewLayerRect
+        previewLayer?.position = view.center
+        circularMaskLayer?.path = circularMaskPath(for: previewLayerRect)
     }
 
     private func setupAVLayer() {
         guard previewLayer == nil else { return }
-        let x = view.frame.minX
-        let y = view.frame.minY
-        let width = view.frame.width
-        let height = width  // 1:1 square for UI
-        let cameraFrame = CGRect(x: x, y: y, width: width, height: height)
 
-        guard let avLayer = viewModel.configureCamera(withinFrame: cameraFrame) else {
+        let previewLayerRect = previewLayerRect
+        guard let avLayer = viewModel.configureCamera(withinFrame: previewLayerRect) else {
             DispatchQueue.main.async {
                 self.viewModel.livenessState
                     .unrecoverableStateEncountered(.missingVideoPermission)
@@ -89,15 +102,8 @@ final class _LivenessViewController: UIViewController {
 
         // Add circular mask to the camera preview
         let maskLayer = CAShapeLayer()
-        let radius = cameraFrame.width / 2
-        let circlePath = UIBezierPath(
-            arcCenter: CGPoint(x: cameraFrame.width / 2, y: cameraFrame.height / 2),
-            radius: radius,
-            startAngle: 0,
-            endAngle: .pi * 2,
-            clockwise: true
-        )
-        maskLayer.path = circlePath.cgPath
+        self.circularMaskLayer = maskLayer
+        maskLayer.path = circularMaskPath(for: previewLayerRect)
         avLayer.mask = maskLayer
 
         DispatchQueue.main.async {
@@ -107,7 +113,7 @@ final class _LivenessViewController: UIViewController {
             self.viewModel.startSession()
         }
     }
-
+    
     var runningFreshness = false
     var hasSentClientInformationEvent = false
     var challengeID = UUID().uuidString
