@@ -53,7 +53,7 @@ final class _LivenessViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .red
+        view.backgroundColor = .clear
         setupAVLayer()
     }
 
@@ -80,6 +80,7 @@ final class _LivenessViewController: UIViewController {
         previewLayer?.frame = previewLayerRect
         previewLayer?.position = view.center
         circularMaskLayer?.path = circularMaskPath(for: previewLayerRect)
+        viewModel.cameraViewRect = previewLayerRect
     }
 
     private func setupAVLayer() {
@@ -134,7 +135,10 @@ extension _LivenessViewController: FaceLivenessViewControllerPresenter {
         DispatchQueue.main.async {
             guard let previewLayer = self.previewLayer else { return }
             let imageView = UIImageView(image: uiImage)
+            imageView.contentMode = .scaleAspectFill
             imageView.frame = previewLayer.frame
+            imageView.layer.cornerRadius = self.previewLayerRect.width / 2
+            imageView.layer.masksToBounds = true
             self.view.addSubview(imageView)
             (previewLayer as? AVCaptureVideoPreviewLayer)?.session = nil
             previewLayer.removeFromSuperlayer()
