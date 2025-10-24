@@ -7,16 +7,19 @@
 
 import SwiftUI
 
-struct _FaceLivenessDetectionView<VideoView: View>: View {
+struct _FaceLivenessDetectionView<VideoView, InstructionView>: View where VideoView: View, InstructionView: View {
     let videoView: VideoView
+    let instructionView: (InstructionStatus) -> InstructionView
     @ObservedObject var viewModel: FaceLivenessDetectionViewModel
     @Binding var displayResultsView: Bool
 
     init(
         viewModel: FaceLivenessDetectionViewModel,
+        @ViewBuilder instructionView: @escaping (InstructionStatus) -> InstructionView,
         @ViewBuilder videoView: @escaping () -> VideoView
     ) {
         self.viewModel = viewModel
+        self.instructionView = instructionView
         self.videoView = videoView()
 
         self._displayResultsView = .init(
@@ -31,22 +34,33 @@ struct _FaceLivenessDetectionView<VideoView: View>: View {
                 videoView
                     .aspectRatio(1, contentMode: .fit)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 96)
-                    .padding(.horizontal, 48)
-
-                // Instruction text below camera
-                InstructionContainerView(
-                    viewModel: viewModel
-                )
-
+                    .padding(.top, 100)
+                    .padding(.horizontal, 50)
+                
                 Spacer()
             }
-
-            // Freshness overlay covering entire screen - Pure SwiftUI
+            
             if let freshnessState = viewModel.freshnessState {
                 FreshnessOverlayView(state: freshnessState)
                     .ignoresSafeArea()
             }
+            
+            VStack(spacing: 48) {
+                Spacer()
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 100)
+                    .padding(.horizontal, 50)
+                
+                InstructionContainerView(
+                    viewModel: viewModel,
+                    instructionView: instructionView
+                )
+                .padding(.horizontal, 24)
+                
+                Spacer()
+            }
+            .allowsHitTesting(false)
         }
     }
 }

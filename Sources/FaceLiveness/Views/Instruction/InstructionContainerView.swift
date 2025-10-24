@@ -9,119 +9,72 @@ import SwiftUI
 import Combine
 @_spi(PredictionsFaceLiveness) import AWSPredictionsPlugin
 
-struct InstructionContainerView: View {
+public enum InstructionStatus {
+    case faceNotDetected
+    case multipleFacesDetected
+    case moveFaceBack
+    case moveFaceCloser
+    case moveToDimmerArea
+    case moveToBrighterArea
+    case holdStill
+    case verifying
+}
+
+struct InstructionContainerView<InstructionView: View>: View {
     @ObservedObject var viewModel: FaceLivenessDetectionViewModel
+
+    let instructionView: (InstructionStatus) -> InstructionView
 
     var body: some View {
         switch viewModel.livenessState.state {
         case .displayingFreshness:
-            InstructionView(
-                text: LocalizedStrings.challenge_instruction_hold_still,
-                backgroundColor: .livenessPrimaryBackground,
-                textColor: .livenessPrimaryLabel,
-                font: .title
-            )
-            .onAppear {
-                UIAccessibility.post(
-                    notification: .announcement,
-                    argument: LocalizedStrings.challenge_instruction_hold_still
-                )
-            }
+            instructionView(.holdStill)
 
-        case .awaitingFaceInOvalMatch(.faceTooClose, _):
-            InstructionView(
-                text: LocalizedStrings.challenge_instruction_move_face_back,
-                backgroundColor: .livenessErrorBackground,
-                textColor: .livenessErrorLabel,
-                font: .title
-            )
-            .onAppear {
-                UIAccessibility.post(
-                    notification: .announcement,
-                    argument: LocalizedStrings.challenge_instruction_move_face_back
-                )
-            }
+        case let .awaitingFaceInOvalMatch(reason, _):
+            instructionView(for: reason)
 
-        case .awaitingFaceInOvalMatch(let reason, let percentage):
-            InstructionView(
-                text: .init(reason.localizedValue),
-                backgroundColor: .livenessPrimaryBackground,
-                textColor: .livenessPrimaryLabel,
-                font: .title
-            )
-
-            ProgressBarView(
-                emptyColor: .white,
-                borderColor: .hex("#AEB3B7"),
-                fillColor: .livenessPrimaryBackground,
-                indicatorColor: .livenessPrimaryBackground,
-                percentage: percentage
-            )
-            .frame(width: 200, height: 30)
         case .recording(ovalDisplayed: true):
-            InstructionView(
-                text: LocalizedStrings.challenge_instruction_move_face_closer,
-                backgroundColor: .livenessPrimaryBackground,
-                textColor: .livenessPrimaryLabel,
-                font: .title
-            )
-            .onAppear {
-                UIAccessibility.post(
-                    notification: .announcement,
-                    argument: LocalizedStrings.challenge_instruction_move_face_closer
-                )
-            }
-
-            ProgressBarView(
-                emptyColor: .white,
-                borderColor: .hex("#AEB3B7"),
-                fillColor: .livenessPrimaryBackground,
-                indicatorColor: .livenessPrimaryBackground,
-                percentage: 0.2
-            )
-            .frame(width: 200, height: 30)
+            instructionView(.moveFaceCloser)
+                .onAppear {
+                    UIAccessibility.post(
+                        notification: .announcement,
+                        argument: LocalizedStrings.challenge_instruction_move_face_closer
+                    )
+                }
         case .pendingFacePreparedConfirmation(let reason):
-            InstructionView(
-                text: .init(reason.localizedValue),
-                backgroundColor: .livenessPrimaryBackground,
-                textColor: .livenessPrimaryLabel,
-                font: .title
-            )
+            instructionView(for: reason)
         case .completedDisplayingFreshness:
-            InstructionView(
-                text: LocalizedStrings.challenge_verifying,
-                backgroundColor: .livenessBackground
-            )
-            .onAppear {
-                UIAccessibility.post(
-                    notification: .announcement,
-                    argument: LocalizedStrings.challenge_verifying
-                )
-            }
+            instructionView(.verifying)
         case .completedNoLightCheck:
-            InstructionView(
-                text: LocalizedStrings.challenge_verifying,
-                backgroundColor: .livenessBackground
-            )
-            .onAppear {
-                UIAccessibility.post(
-                    notification: .announcement,
-                    argument: LocalizedStrings.challenge_verifying
-                )
-            }
+            instructionView(.verifying)
         case .faceMatched:
             if let challenge = viewModel.challengeReceived,
                case .faceMovementAndLightChallenge = challenge {
-                InstructionView(
-                    text: LocalizedStrings.challenge_instruction_hold_still,
-                    backgroundColor: .livenessPrimaryBackground,
-                    textColor: .livenessPrimaryLabel,
-                    font: .title
-                )
+                instructionView(.holdStill)
             } else {
                 EmptyView()
             }
         default:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private func instructionView(for reason: LivenessStateMachine.FaceNotPreparedReason) -> some View {
+        switch reason {
+        case .faceTooClose:
+            instructionView(.moveFaceBack)
+        case .moveFaceCloser:
+            instructionView(.moveFaceCloser)
+        case .moveToDimmerArea:
+            instructionView(.moveToDimmerArea)
+        case .moveToBrighterArea:
+            instructionView(.moveToBrighterArea)
+        case .multipleFaces:
+            instructionView(.multipleFacesDetected)
+        case .noFace, .notInOval, .moveFaceRight, .moveFaceLeft:
+            instructionView(.faceNotDetected)
+        case .pendingCheck:
             EmptyView()
         }
     }

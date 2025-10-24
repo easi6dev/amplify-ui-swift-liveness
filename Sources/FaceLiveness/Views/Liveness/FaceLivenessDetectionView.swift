@@ -13,7 +13,7 @@ import AVFoundation
 import Amplify
 @_spi(PredictionsFaceLiveness) import AWSPredictionsPlugin
 
-public struct FaceLivenessDetectorView: View {
+public struct FaceLivenessDetectorView<InstructionView>: View where InstructionView: View {
     @StateObject var viewModel: FaceLivenessDetectionViewModel
     @Binding var isPresented: Bool
     @State var displayState: DisplayState = .awaitingChallengeType
@@ -21,6 +21,7 @@ public struct FaceLivenessDetectorView: View {
 
     let disableStartView: Bool
     let challengeOptions: ChallengeOptions
+    let instructionView: (InstructionStatus) -> InstructionView
     let onCompletion: (Result<Void, FaceLivenessDetectionError>) -> Void
 
     let sessionTask: Task<FaceLivenessSession, Error>
@@ -32,10 +33,12 @@ public struct FaceLivenessDetectorView: View {
         disableStartView: Bool = false,
         challengeOptions: ChallengeOptions = .init(),
         isPresented: Binding<Bool>,
+        @ViewBuilder instructionView: @escaping (InstructionStatus) -> InstructionView,
         onCompletion: @escaping (Result<Void, FaceLivenessDetectionError>) -> Void
     ) {        
         self.disableStartView = disableStartView
         self._isPresented = isPresented
+        self.instructionView = instructionView
         self.onCompletion = onCompletion
         self.challengeOptions = challengeOptions
 
@@ -80,11 +83,13 @@ public struct FaceLivenessDetectorView: View {
         disableStartView: Bool = false,
         challengeOptions: ChallengeOptions = .init(),
         isPresented: Binding<Bool>,
+        @ViewBuilder instructionView: @escaping (InstructionStatus) -> InstructionView,
         onCompletion: @escaping (Result<Void, FaceLivenessDetectionError>) -> Void,
         captureSession: LivenessCaptureSession
     ) {
         self.disableStartView = disableStartView
         self._isPresented = isPresented
+        self.instructionView = instructionView
         self.onCompletion = onCompletion
         self.challengeOptions = challengeOptions
 
@@ -213,6 +218,7 @@ public struct FaceLivenessDetectorView: View {
         case .displayingLiveness:
             _FaceLivenessDetectionView(
                 viewModel: viewModel,
+                instructionView: instructionView,
                 videoView: {
                     CameraView(
                         faceLivenessDetectionViewModel: viewModel
